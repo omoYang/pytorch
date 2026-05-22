@@ -284,6 +284,8 @@ inline FlatMap _group_tensors_by_first_tensors_device_and_dtype(
   TORCH_CHECK(!nested_tensorlist[0].empty());
   const auto num_lists = nested_tensorlist.size();
   const auto num_tensors = nested_tensorlist[0].size();
+  std::cout << "[ForeachUtils.h] num_list is: " << num_lists << std::endl;
+  std::cout << "[ForeachUtils.h] num_tensors is: " << num_tensors << std::endl;
 
   TORCH_CHECK(std::all_of(
       nested_tensorlist.cbegin(),

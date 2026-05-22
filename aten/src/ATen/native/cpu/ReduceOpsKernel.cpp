@@ -207,6 +207,7 @@ void norm_kernel_tensor_iterator_impl(
     TensorIterator& iter,
     const Scalar& p) {
   double val = 0;
+  std::cout << "[ReduceOpsKernel.cpp] norm_kernel_tensor_iterator_impl" << std::endl;
   if (p.isIntegral(false)) {
     val = p.to<int64_t>();
   } else if (p.isFloatingPoint()) {

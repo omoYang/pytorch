@@ -3460,6 +3460,7 @@ Tensor& _chunk_cat_out(
 
 // TODO(msubkhankulov): refactor to use _stack
 Tensor stack(TensorList tensors, int64_t dim) {
+  std::cout << "[TensorShape.cpp] stack" << std::endl;
   TORCH_CHECK(!tensors.empty(), "stack expects a non-empty TensorList");
   auto wrapped_dim = maybe_wrap_dim(dim, tensors[0].ndimension() + 1);
   if (wrapped_dim < tensors[0].ndimension() && !tensors[0].is_sparse()) {

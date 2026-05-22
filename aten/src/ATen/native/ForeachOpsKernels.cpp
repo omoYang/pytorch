@@ -490,6 +490,7 @@ std::vector<Tensor> foreach_tensor_norm_slow(
     TensorList tensors,
     const Scalar& ord,
     std::optional<ScalarType> dtype) {
+      std::cout << "foreach_tensor_norm_slow cpp" << std::endl;
   check_foreach_api_restrictions(tensors);
 
   // Extract ord value to check for infinity

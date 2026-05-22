@@ -271,6 +271,7 @@ struct LpNormFunctor {
 
     __shared__ out_opmath_t s_vals[512];
     out_opmath_t vals[kILP];
+    // vals is thread privite
     T r_x[kILP];
     for (int64_t i = 0; i < kILP; i++) {
       vals[i] = out_opmath_t(0);
@@ -369,6 +370,7 @@ __global__ void lpnorm_cleanup(
     if constexpr (apply_root && norm_type == NormType::L2) {
       result = ::sqrt(final_val);
     }
+    printf("[lpnorm_cleanup] blockIdx.x=%d, final_val=%.8f, result=%.8f\n", blockIdx.x, final_val, result);
     *(out_t*)addr_struct.addresses[blockIdx.x] = result;
   }
 }
@@ -446,6 +448,7 @@ std::vector<Tensor> foreach_tensor_norm_cuda_internal(
     TensorList tensors,
     double p,
     std::optional<ScalarType> dtype) {
+  std::cout << "[ForeachReduceOp.cu] foreach_tensor_norm_cuda_internal" << std::endl;
   const size_t ntensors = tensors.size();
   int max_chunks_per_tensor = -1;
 
@@ -479,6 +482,7 @@ std::vector<Tensor> foreach_tensor_norm_cuda_internal(
 
   auto tensor_lists = std::vector<std::vector<Tensor>>{tensors.vec()};
 
+  std::cout << "tensor_lists[0][0].scalar_type() is " << tensor_lists[0][0].scalar_type() << std::endl;
   AT_DISPATCH_FLOATING_TYPES_AND2(
       kHalf,
       c10::kBFloat16,
@@ -501,6 +505,10 @@ std::vector<Tensor> foreach_tensor_norm_cuda_internal(
                     output_per_tensor.template mutable_data_ptr<out_opmath_t>(),
                     max_chunks_per_tensor);
               } else if (p == static_cast<double>(2)) {
+                std::cout << "p = 2 in LpNormFunctor" << std::endl;
+                std::cout << "T is " << typeid(scalar_t).name() << std::endl;
+                std::cout << "out_t is " << typeid(out_t).name() << std::endl;
+                std::cout << "opmath(out_t) is: " << typeid(typename at::opmath_type<out_t>).name() << std::endl;
                 multi_tensor_apply<1>(
                     tensor_lists,
                     LpNormFunctor<scalar_t, NormType::L2, out_t>(),
@@ -556,6 +564,7 @@ std::vector<Tensor> foreach_tensor_norm_cuda_internal(
                           addr_struct,
                           max_chunks_per_tensor);
                 } else if (p == static_cast<double>(2)) {
+                  std::cout << "p = 2 in lpnorm_cleanup" << std::endl;
                   lpnorm_cleanup<scalar_t, NormType::L2, out_t, apply_root>
                       <<<num_tensors_this_kernel, 512, 0, stream>>>(
                           output_per_tensor
@@ -577,6 +586,7 @@ std::vector<Tensor> foreach_tensor_norm_cuda_internal(
                   }
                 }
                 C10_CUDA_KERNEL_LAUNCH_CHECK();
+                C10_CUDA_CHECK(cudaStreamSynchronize(stream)); 
               }
             });
       });
@@ -605,6 +615,8 @@ std::vector<Tensor> foreach_tensor_norm_cuda(
     TensorList tensors,
     const Scalar& ord,
     std::optional<ScalarType> dtype) {
+  std::cout << "[ForeachReduceOp.cu] dtype is: " << (dtype.has_value() ? std::to_string(static_cast<int64_t>(dtype.value())) : "none") << std::endl;
+  std::cout << "[ForeachReduceOp.cu] call foreach_tensor_norm_cuda" << std::endl;
   const auto p = [&]() -> double {
     if (ord.isIntegral(false)) {
       return ord.to<int64_t>();
@@ -639,10 +651,18 @@ std::vector<Tensor> foreach_tensor_norm_cuda(
               at::isComplexType(scalar_type);
         });
   }
+  std::cout << "can_use_fast_route: " << can_use_fast_route(tensors) 
+            << ", has_int_or_complex: " << has_int_or_complex 
+            << std::endl;
+  // !can_use_fast_rout 张量不满足 fused foreach 条件（如非连续内存、跨设备等）
+  // has_int_or_complex：包含整数或复数类型
+  // p 不是 0, 1, 2, inf：fused kernel 只支持这几
   if (!can_use_fast_route(tensors) || has_int_or_complex ||
       !(p == static_cast<double>(0) || p == static_cast<double>(1) ||
         p == static_cast<double>(2) ||
         p == std::numeric_limits<double>::infinity())) {
+    std::cout << "[ForeachReduceOp.cu] hit slow path, "
+              << "call foreach_tensor_norm_slow" << std::endl;
     return foreach_tensor_norm_slow(tensors, ord, dtype);
   }
   check_foreach_norm_dtype(

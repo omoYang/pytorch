@@ -7,6 +7,7 @@
 #include <ATen/native/ReduceOps.h>
 #include <ATen/native/LinearAlgebra.h>
 #include <c10/core/Scalar.h>
+// #include <ATen/core/Tensor.h>
 
 namespace at::native {
 
@@ -15,6 +16,12 @@ namespace at::native {
 // Otherwise, `acc_t` and `scalar_t` are the same type.
 template <typename scalar_t, typename acc_t=typename scalar_value_type<scalar_t>::type, typename out_t=typename scalar_value_type<scalar_t>::type>
 void norm_kernel_cuda_impl(TensorIterator& iter, double p) {
+  std::cout << "[ReduceNormKernel.cu] norm_launch_kernel_impl" << std::endl;
+  // it is wrong!
+  // add print in front call
+  // for (int i = 0; i < iter.ntensors(); ++i) {
+  //   std::cout << "[Reduce.cuh] operand " << i << ":\n" << iter.tensor(i).toString() << std::endl;
+  // }
   if (p == static_cast<double>(0)) {
     gpu_reduce_kernel<scalar_t, out_t>(iter, NormZeroOps<scalar_t, acc_t, out_t>(), 0);
   } else if (p == static_cast<double>(1)) {
@@ -31,6 +38,9 @@ void norm_kernel_cuda_impl(TensorIterator& iter, double p) {
 }
 
 void norm_launch_kernel(TensorIterator& iter, double ord) {
+  std::cout << "[ReduceNormKernel.cu] norm_launch_kernel" << std::endl;
+  std::cout << "iter.input_dtype() is: " << toString(iter.input_dtype()) << std::endl;
+  std::cout << "iter.dtype(0) is: " << toString(iter.dtype(0)) << std::endl;
   if (iter.dtype(0) == kHalf) {
     return norm_kernel_cuda_impl<at::Half, float>(iter, ord);
   } else if (iter.input_dtype() == kHalf && iter.dtype(0) == kFloat) {

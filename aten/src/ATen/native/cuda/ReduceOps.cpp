@@ -28,6 +28,7 @@ namespace at::native {
 namespace {
 
 void norm_kernel_cuda(TensorIterator& iter, const Scalar& val) {
+  std::cout << "[ReduceOps.cpp] norm_kernel_cuda" << std::endl;
   double p = 0;
   if (val.isIntegral(false)) {
     p = static_cast<double>(val.to<int64_t>());

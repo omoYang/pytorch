@@ -81,6 +81,9 @@ def _get_total_norm(
     if len(tensors) == 0:
         return torch.tensor(0.0)
     first_device = tensors[0].device
+    print('[clip_grad.py] group in get_total_norm')
+    torch.set_printoptions(precision=8)
+    print(f'tensors is: {tensors}')
     grouped_tensors: dict[
         tuple[torch.device, torch.dtype], tuple[list[list[Tensor]], list[int]]
     ] = _group_tensors_by_device_and_dtype(  # pyrefly: ignore [bad-assignment]
@@ -89,10 +92,18 @@ def _get_total_norm(
 
     norms: list[Tensor] = []
     for (device, _), ([device_tensors], _) in grouped_tensors.items():
+        print('*' * 30)
+        print(f'device is: {device}, device_tensors is: {device_tensors}')
+        for tensor in device_tensors:
+            print(f'tensor.dtype is: {tensor.dtype}')
         if (foreach is None and _has_foreach_support(device_tensors, device)) or (
             foreach and _device_has_foreach_support(device)
         ):
-            norms.extend(torch._foreach_norm(device_tensors, norm_type))
+            print('foreach used in get norm')
+            foreach_norm = torch._foreach_norm(device_tensors, norm_type)
+            print("foreach_norm in device_tensors is: ", foreach_norm)
+            norms.extend(foreach_norm)
+            # norms.extend(torch._foreach_norm(device_tensors, norm_type))
         elif foreach:
             raise RuntimeError(
                 f"foreach=True was passed, but can't use the foreach API on {device.type} tensors"
@@ -102,9 +113,13 @@ def _get_total_norm(
                 [torch.linalg.vector_norm(g, norm_type) for g in device_tensors]
             )
 
-    total_norm = torch.linalg.vector_norm(
-        torch.stack([norm.to(first_device) for norm in norms]), norm_type
-    )
+    stack_tensor = torch.stack([norm.to(first_device) for norm in norms])
+    print(f"stack_tensor: {stack_tensor}, dtype is {stack_tensor.dtype}")
+    total_norm = torch.linalg.vector_norm(stack_tensor, norm_type)
+    # total_norm = torch.linalg.vector_norm(
+    #     torch.stack([norm.to(first_device) for norm in norms]), norm_type
+    # )
+    print(f"计算到的总范数:                 {total_norm.item():.8f}")
 
     if error_if_nonfinite and torch.logical_or(total_norm.isnan(), total_norm.isinf()):
         raise RuntimeError(
@@ -157,19 +172,25 @@ def _clip_grads_with_norm_(
     max_norm = float(max_norm)
     if len(grads) == 0:
         return
+    print('[clip_grad.py] group in clip_grads_with_norm_')
     grouped_grads: dict[
         tuple[torch.device, torch.dtype], tuple[list[list[Tensor]], list[int]]
     ] = _group_tensors_by_device_and_dtype([grads])  # type: ignore[assignment]
 
     clip_coef = max_norm / (total_norm + 1e-6)
+    print(f"max_norm: {max_norm}, total_norm: {total_norm}")
+    print(f"clip_coef is: {clip_coef} and its dtype is {clip_coef.dtype}")
     # Note: multiplying by the clamped coef is redundant when the coef is clamped to 1, but doing so
     # avoids a `if clip_coef < 1:` conditional which can require a CPU <=> device synchronization
     # when the gradients do not reside in CPU memory.
     clip_coef_clamped = torch.clamp(clip_coef, max=1.0)
+    print(f"实际裁剪系数:                   {clip_coef_clamped:.10f}")
+    print(f"是否发生裁剪:                   {'是' if clip_coef_clamped < 1.0 else '否'}")
     for (device, _), ([device_grads], _) in grouped_grads.items():
         if (foreach is None and _has_foreach_support(device_grads, device)) or (
             foreach and _device_has_foreach_support(device)
         ):
+            print('foreach mul')
             torch._foreach_mul_(device_grads, clip_coef_clamped.to(device))
         elif foreach:
             raise RuntimeError(

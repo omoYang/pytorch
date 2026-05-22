@@ -1192,6 +1192,9 @@ inline void gpu_reduce_kernel(TensorIterator& iter, const ops_t& ops, ident_t id
 
   using traits = function_traits<decltype(&ops_t::reduce)>;
   using arg_t = typename traits::template arg<0>::type;
+  std::cout << "[Reduce.cuh] scalar_t is: " << typeid(scalar_t).name() << std::endl;
+  std::cout << "[Reduce.cuh] out_scalar_t is: " << typeid(out_scalar_t).name() << std::endl;
+  std::cout << "[Reduce.cuh] arg_t is: " << typeid(arg_t).name() << std::endl;
   // at::Half/at::ComplexHalf overflows easily as it's range is very small.
   // So when scalar_t and out_scalar_t are at::Half/at::ComplexHalf, we
   // set can_accumulate_in_output to False.

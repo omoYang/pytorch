@@ -2833,6 +2833,7 @@ TORCH_IMPL_FUNC(linalg_vector_norm_out)(const Tensor& self, const Scalar& scalar
   std::iota(all_dim.begin(), all_dim.end(), 0);
 
   bool is_all_reduce = !opt_dim.has_value() || opt_dim.value().empty();
+  std::cout << "[LinearAlgebra] is_all_reduce: " << is_all_reduce << std::endl;
   auto reduce_dim = is_all_reduce ? all_dim : opt_dim_;
 
   bool is_reduce_over_1D_vector = true;

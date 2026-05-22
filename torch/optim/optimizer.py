@@ -554,6 +554,7 @@ class Optimizer:
         dict[tuple[None, None], tuple[TensorListList, Indices]]
         | dict[tuple[torch.device, torch.dtype], tuple[TensorListList, Indices]]
     ):
+        print('[optimizer.py] into group tensors')
         """Group a list of lists of tensors by device and dtype.
 
         Skips this step if we are compiling since this will occur during inductor lowering.
